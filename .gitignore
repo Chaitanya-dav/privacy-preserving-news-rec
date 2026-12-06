@@ -8,6 +8,7 @@ __pycache__/
 .env
 .env.*
 
+
 # Model checkpoints and datasets
 *.pt
 *.pth
@@ -17,3 +18,4 @@ data/processed/
 # Generated files
 *.log
 .pytest_cache/
+env_name/
