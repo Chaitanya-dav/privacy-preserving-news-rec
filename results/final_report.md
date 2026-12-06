@@ -67,7 +67,7 @@ fed through an attentive user encoder and scored via dot-product.
 
 **Best AUC:** 0.9812 @ Round 4
 
----
+
 
 ## 6. Head-to-Head Comparison
 

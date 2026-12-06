@@ -1,0 +1,75 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: newsrec-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ml-service:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: newsrec-ml-service
+    restart: unless-stopped
+    environment:
+      PORT: "5000"
+      FLASK_DEBUG: "false"
+      ML_MODEL_PREFERENCE: "federated"
+      FLASK_CORS_ORIGINS: "http://localhost:8080,http://spring-backend:8080"
+    expose:
+      - "5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  spring-backend:
+    build:
+      context: ./spring-backend
+      dockerfile: Dockerfile
+    container_name: newsrec-spring-backend
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: "8080"
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/newsrec_social}
+      JWT_SECRET: ${JWT_SECRET:-change-this-in-production-to-a-long-random-secret-key}
+      JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-false}
+      ML_SERVICE_BASE_URL: http://ml-service:5000
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+    ports:
+      - "8080:8080"
+    volumes:
+      - spring_uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: newsrec-frontend
+    restart: unless-stopped
+    depends_on:
+      - spring-backend
+    ports:
+      - "3000:80"
+
+volumes:
+  mongo_data:
+  spring_uploads:
+

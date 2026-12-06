@@ -1,0 +1,45 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: newsrec-backend
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/newsrec_social}
+      auto-index-creation: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-change-this-256-bit-secret-key-before-production-use-123456}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    cookie-name: ${JWT_COOKIE_NAME:newsrec_token}
+    cookie-secure: ${JWT_COOKIE_SECURE:false}
+  ml-service:
+    base-url: ${ML_SERVICE_BASE_URL:http://localhost:5000}
+    connect-timeout-ms: ${ML_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${ML_READ_TIMEOUT_MS:5000}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  storage:
+    upload-dir: ${UPLOAD_DIR:uploads}
+    cloudinary-cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+    cloudinary-api-key: ${CLOUDINARY_API_KEY:}
+    cloudinary-api-secret: ${CLOUDINARY_API_SECRET:}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+

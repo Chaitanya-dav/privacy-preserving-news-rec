@@ -8,12 +8,15 @@ import argparse
 import json
 import logging
 from pathlib import Path
+from typing import List
 
 import torch
 import yaml
 
 from models.recommender import MultimodalNewsRecommender
 from preprocessing.embedding_cache import MultimodalEmbeddingCache
+from privacy.differential_privacy import DifferentialPrivacyModule
+from privacy.secure_aggregation import PairwiseMaskingSecAgg
 from .client import FlowerNewsClient
 from .partitioner import FederatedDataPartitioner
 from .server import FederatedServer
@@ -25,10 +28,53 @@ logging.basicConfig(
 logger = logging.getLogger("federated.train")
 
 
+def build_privacy_pipeline(privacy_cfg: dict, round_counter: list):
+    """Build optional DP + SecAgg hook from configs/privacy_config.yaml."""
+    dp_cfg = privacy_cfg.get("differential_privacy", {})
+    sec_cfg = privacy_cfg.get("secure_aggregation", {})
+    dp_enabled = bool(dp_cfg.get("enabled", False))
+    sec_enabled = bool(sec_cfg.get("enabled", False))
+
+    if not dp_enabled and not sec_enabled:
+        return None
+
+    dp_module = None
+    if dp_enabled:
+        dp_module = DifferentialPrivacyModule(
+            clip_norm=float(dp_cfg.get("clip_norm", 1.0)),
+            noise_multiplier=float(dp_cfg.get("noise_multiplier", 0.05)),
+            target_delta=float(dp_cfg.get("target_delta", 1e-5)),
+        )
+
+    def pipeline(client_updates):
+        round_counter[0] += 1
+        updates = client_updates
+        if dp_module is not None:
+            updates = dp_module.apply_dp_to_client_updates(updates, seed=42 + round_counter[0])
+        if sec_enabled and len(updates) >= 2:
+            # Apply zero-sum pairwise masks scaled so weighted FedAvg preserves exact cancellation:
+            # sum_u w_u * (p_u + m_u / (K * w_u)) = sum_u w_u * p_u + (1/K) * sum_u m_u
+            secagg = PairwiseMaskingSecAgg(round_num=round_counter[0])
+            total_samples = sum(n for _, n in updates)
+            k_clients = len(updates)
+            zero_updates = [([p * 0.0 for p in params], n) for params, n in updates]
+            masked_zeros = secagg.mask_client_updates(zero_updates)
+            final_updates = []
+            for (params, n_samples), (masks, _) in zip(updates, masked_zeros):
+                weight = (n_samples / total_samples) if total_samples > 0 else (1.0 / k_clients)
+                scale = 1.0 / (k_clients * max(weight, 1e-8))
+                final_updates.append(([p + m * scale for p, m in zip(params, masks)], n_samples))
+            updates = final_updates
+        return updates
+
+    return pipeline
+
+
 def main():
     parser = argparse.ArgumentParser(description="Federated Learning Recommender Trainer")
     parser.add_argument("--config", default="configs/federated_config.yaml")
     parser.add_argument("--base-config", default="configs/base_config.yaml")
+    parser.add_argument("--privacy-config", default="configs/privacy_config.yaml")
     parser.add_argument("--rounds", type=int, default=None)
     parser.add_argument("--clients", type=int, default=None)
     parser.add_argument("--local-epochs", type=int, default=None)
@@ -40,6 +86,10 @@ def main():
         base_cfg = yaml.safe_load(f)
     with open(args.config, "r") as f:
         fed_cfg = yaml.safe_load(f)
+    privacy_cfg = {}
+    if args.privacy_config and Path(args.privacy_config).exists():
+        with open(args.privacy_config, "r") as f:
+            privacy_cfg = yaml.safe_load(f) or {}
 
     device_str = base_cfg.get("system", {}).get("device", "auto")
     if device_str == "auto":
@@ -104,7 +154,6 @@ def main():
 
     clients: List[FlowerNewsClient] = []
     for c_id in range(num_clients):
-        # Client creates its own local model instance
         client_model = MultimodalNewsRecommender(
             text_input_dim=768,
             image_input_dim=512,
@@ -142,10 +191,13 @@ def main():
         checkpoint_dir=str(checkpoints_dir),
     )
 
+    round_counter = [0]
+    privacy_pipeline = build_privacy_pipeline(privacy_cfg, round_counter)
     history = server.fit_rounds(
         num_rounds=num_rounds,
         local_epochs=local_epochs,
         lr=lr,
+        privacy_pipeline=privacy_pipeline,
     )
     print(f"\n[Federated Learning] Training complete. {len(history)} rounds saved to {checkpoints_dir}.")
 

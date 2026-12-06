@@ -1,125 +1,25 @@
-# Privacy-Preserving Multimodal News Recommender
+# Privacy-Preserving Multimodal News Recommendation Social Platform
 
-A complete end-to-end **privacy-preserving federated news recommendation system** trained
-on the [MIND dataset](https://msnews.github.io/) with multimodal article understanding
-(text + image) and differential privacy.
-
-## 🏆 Results at a Glance
-
-| Setup | AUC | MRR | nDCG@5 | nDCG@10 |
-|-------|-----|-----|--------|---------|
-| Centralized (5 epochs) | **0.9748** | 0.9683 | 0.9700 | 0.9785 |
-| Federated + DP (5 rounds) | **0.9795** | 0.9717 | 0.9762 | **0.9802** |
-
-> Federated model **matches or exceeds** centralized on all metrics with full privacy protection.
-
----
+A responsive, full-stack **social-news web application** powered by **React + Vite + Tailwind CSS**, **Java Spring Boot + MongoDB**, and the preserved **Python Flask + PyTorch + Flower** multimodal news recommendation and federated-learning research pipeline.
 
 ## Architecture
 
-```
-Article ──► DistilBERT CLS (768D) ─┐
-            ResNet-18 Pool (512D) ──┼──► Concat Proj (256D) ──► News Vector
-                                    ┘
-User History ──► [News Vectors] ──► Mean Pooling ──► User Vector
-                                               │
-Candidates ──► [News Vectors] ─────────────────┘
-                                               │
-                                    Dot Product Score ──► Top-K Recs
-```
+- **Frontend (`frontend/`)**: React 18, Vite, Tailwind CSS, React Router, Axios, Lucide icons. Adaptive desktop 3-column layout, tablet layout, and mobile top-bar + bottom-nav experience.
+- **Application Backend (`spring-backend/`)**: Java 21, Spring Boot 3.4, Spring Security (BCrypt + HTTP-only JWT cookies + logout revocation), Spring Data MongoDB, Bean Validation, OpenAPI/Swagger UI, and `RestClient` integration with the internal Flask ML service.
+- **ML & Research Service (`backend/`, `models/`, `preprocessing/`, `centralized/`, `federated/`, `privacy/`, `evaluation/`)**: Preserved PyTorch `MultimodalNewsRecommender`, MIND dataset parser, multimodal feature extractors, Flower FedAvg simulation, and DP/SecAgg research modules.
 
-**Privacy Stack:** Flower FedAvg → Gradient Clipping → DP-SGD Noise → Secure Aggregation Masking
+## Documentation
 
----
+- [Repository Audit & Baseline](docs/REPOSITORY_AUDIT.md)
+- [System Architecture](docs/ARCHITECTURE.md)
+- [API Reference](docs/API.md)
+- [Security & Privacy Architecture](docs/SECURITY_AND_PRIVACY.md)
+- [Setup & Startup Guide](docs/SETUP.md)
 
-## Project Structure
+## Quick Start (Local Development)
 
-```
-privacy_preserving_multimodal_news_rec/
-├── configs/                  # YAML configs (base, federated, privacy)
-├── preprocessing/            # MIND parser, multimodal extractor, embedding cache
-├── models/                   # NewsEncoder, UserEncoder, Recommender
-├── centralized/              # Centralized trainer & training script
-├── federated/                # Flower client, server, partitioner
-├── privacy/                  # Differential privacy, secure aggregation
-├── evaluation/               # AUC, MRR, nDCG metrics
-├── backend/                  # Flask REST API
-│   ├── routes/               # recommend.py, metrics.py, news.py
-│   └── services/             # model_loader.py, recommender_service.py
-├── frontend/                 # Interactive web dashboard
-│   ├── index.html            # Single-page app (4 sections)
-│   ├── css/dashboard.css     # Dark glassmorphism UI
-│   └── js/dashboard.js      # Chart.js + API integration
-├── tests/                    # Unit tests (preprocessing, models, federated)
-├── data/                     # Raw MIND data + processed embeddings
-├── results/                  # Checkpoints + final_report.md
-├── generate_report.py        # Phase 20 final report generator
-├── requirements.txt
-└── wsgi.py                   # Production WSGI entry
-```
+1. Start MongoDB (`27017`) and the Python Flask ML service (`python -m backend.app` on port `5000`).
+2. Start Spring Boot (`cd spring-backend && mvn spring-boot:run` on port `8080`).
+3. Start React (`cd frontend && npm install && npm run dev` on port `5173`).
 
----
-
-## Quick Start
-
-### 1. Install dependencies
-```bash
-pip install -r requirements.txt
-```
-
-### 2. Run the backend API
-```bash
-py backend/app.py
-# API at http://localhost:5000
-```
-
-### 3. Open the dashboard
-Open `frontend/index.html` in a browser (or serve with any static server).
-
-### 4. Generate final report
-```bash
-py generate_report.py
-# Output: results/final_report.md
-```
-
----
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/health` | Health check |
-| POST | `/api/recommend/` | Top-K personalised recs |
-| GET | `/api/recommend/demo` | Demo recommendations |
-| GET | `/api/metrics/` | Full training history |
-| GET | `/api/metrics/summary` | Final metrics per mode |
-| GET | `/api/news/` | Paginated news catalogue |
-| GET | `/api/news/categories` | Category counts |
-| GET | `/api/news/<id>` | Single article metadata |
-
----
-
-## 20-Phase Roadmap — All Complete
-
-| Phase | Description | Status |
-|-------|-------------|--------|
-| 1 | Environment & Config | ✅ |
-| 2 | MIND Preprocessing | ✅ |
-| 3 | Text Encoder (DistilBERT) | ✅ |
-| 4 | Image Encoder (ResNet-18) | ✅ |
-| 5 | Multimodal Fusion | ✅ |
-| 6 | User Encoder | ✅ |
-| 7 | Recommender Model | ✅ |
-| 8 | Embedding Cache | ✅ |
-| 9 | Dataset & DataLoader | ✅ |
-| 10 | Centralized Training | ✅ |
-| 11 | Evaluation Metrics | ✅ |
-| 12 | Federated Partitioner | ✅ |
-| 13 | Federated Client (Flower) | ✅ |
-| 14 | Federated Server / FedAvg | ✅ |
-| 15 | Differential Privacy | ✅ |
-| 16 | Secure Aggregation | ✅ |
-| 17 | Unit Tests | ✅ |
-| 18 | Backend REST API | ✅ |
-| 19 | Frontend Dashboard | ✅ |
-| 20 | Integration & Final Report | ✅ |
+See [docs/SETUP.md](docs/SETUP.md) for Windows PowerShell commands, Docker Compose (`docker compose up --build`), and MongoDB Atlas instructions.
